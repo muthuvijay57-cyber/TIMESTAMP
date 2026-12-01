@@ -1,0 +1,741 @@
+<title>Timestamp App</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a two-column workspace. Entries read as a timeline; the side column holds capture and find. */
+:root {
+  --bg: #f5f4f0; --surface: #ffffff; --fg: #1b1d21; --muted: #5d626b; --line: #dedbd3;
+  --accent: #1d5c58; --accent-fg: #ffffff; --accent-soft: #e2efed; --pin: #9a6a00;
+  --danger: #9b1c1c; --focus: #2563eb; --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171a; --surface: #1e2126; --fg: #eceae4; --muted: #a4a9b2; --line: #2f333a;
+    --accent: #7fc4bd; --accent-fg: #0f1f1e; --accent-soft: #223a38; --pin: #e0b04f;
+    --danger: #f08a8a; --focus: #7aa7ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171a; --surface: #1e2126; --fg: #eceae4; --muted: #a4a9b2; --line: #2f333a;
+  --accent: #7fc4bd; --accent-fg: #0f1f1e; --accent-soft: #223a38; --pin: #e0b04f;
+  --danger: #f08a8a; --focus: #7aa7ff; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+h3 { font-size: 15px; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 16px 40px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.top-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--fg); border: 1px solid var(--line); }
+.pill[data-state="warn"] { color: var(--pin); }
+.pill[data-state="error"] { color: var(--danger); }
+.notice { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.layout { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.side, .main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--fg); }
+input, select, textarea, button { font: inherit; color: inherit; }
+input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); min-width: 0; }
+textarea { resize: vertical; }
+input[type="checkbox"] { width: auto; }
+fieldset { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin: 0 0 12px; }
+legend { padding: 0 4px; font-size: 13px; color: var(--muted); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); width: 100%; font-weight: 600; }
+button.small { padding: 4px 9px; font-size: 13px; }
+button.danger { color: var(--danger); }
+button[aria-pressed="true"] { border-color: var(--pin); color: var(--pin); }
+.day { display: flex; flex-direction: column; gap: 8px; }
+.day > h2 { margin: 6px 0 0; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.entry { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 12px; }
+.entry time { font: 500 13px/1.6 var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.entry-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.entry-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
+.badge { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.badge.pin { color: var(--pin); border-color: var(--pin); }
+.body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 1px 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.due { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.due li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+.empty { text-align: center; padding: 28px 14px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
+dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 18px; background: var(--surface); color: var(--fg); }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.hist { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow: auto; }
+.hist li { border-left: 2px solid var(--line); padding-left: 8px; overflow-wrap: anywhere; }
+.dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+<div class="wrap">
+  <header class="top">
+    <h1>Timestamp App</h1>
+    <div class="top-tools">
+      <span id="sync" class="pill" role="status" aria-live="polite">Starting</span>
+      <label style="margin:0;flex-direction:row;align-items:center;gap:6px">Time zone
+        <select id="tz" style="width:auto;max-width:220px"></select>
+      </label>
+    </div>
+  </header>
+  <p id="notice" class="notice" hidden role="status"></p>
+
+  <div class="layout">
+    <aside class="side" aria-label="Capture and find">
+      <section class="card" aria-labelledby="add-h">
+        <h2 id="add-h">New entry</h2>
+        <form id="add-form" novalidate>
+          <label for="a-title">Title</label>
+          <input id="a-title" maxlength="200" required autocomplete="off">
+          <label for="a-body">Note (optional)</label>
+          <textarea id="a-body" rows="3"></textarea>
+          <label for="a-when">Event time</label>
+          <input id="a-when" type="datetime-local" required>
+          <label for="a-tags">Tags, separated by commas</label>
+          <input id="a-tags" autocomplete="off">
+          <label for="a-project">Project</label>
+          <input id="a-project" list="project-list" autocomplete="off">
+          <fieldset>
+            <legend>Reminder (optional)</legend>
+            <label for="a-remind">Remind at</label>
+            <input id="a-remind" type="datetime-local">
+            <label for="a-repeat">Repeat</label>
+            <select id="a-repeat">
+              <option value="none">Once</option>
+              <option value="daily">Every day</option>
+              <option value="weekly">Every week</option>
+            </select>
+          </fieldset>
+          <p id="add-error" class="muted" role="alert" style="color:var(--danger);margin-bottom:8px" hidden></p>
+          <button type="submit" class="primary">Save entry</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="find-h">
+        <h2 id="find-h">Find</h2>
+        <label for="f-q">Search titles and notes</label>
+        <input id="f-q" type="search" autocomplete="off">
+        <div class="row2">
+          <label for="f-from">From</label>
+          <label for="f-to">To</label>
+        </div>
+        <div class="row2" style="margin-top:-10px">
+          <input id="f-from" type="date">
+          <input id="f-to" type="date">
+        </div>
+        <div style="height:10px"></div>
+        <label for="f-tag">Tag</label>
+        <select id="f-tag"></select>
+        <label for="f-project">Project</label>
+        <select id="f-project"></select>
+        <label for="f-order">Order</label>
+        <select id="f-order">
+          <option value="asc">Oldest first</option>
+          <option value="desc">Newest first</option>
+        </select>
+        <label class="check"><input id="f-pinned" type="checkbox"> Pinned only</label>
+        <button type="button" id="f-clear">Clear filters</button>
+      </section>
+
+      <section class="card" aria-labelledby="ex-h">
+        <h2 id="ex-h">Export</h2>
+        <p class="muted" style="margin-bottom:10px">Exports the entries you can see in the timeline.</p>
+        <div class="row2">
+          <button type="button" id="ex-csv">Download CSV</button>
+          <button type="button" id="ex-json">Download JSON</button>
+        </div>
+        <p id="ex-note" class="muted" style="margin-top:8px" hidden></p>
+      </section>
+    </aside>
+
+    <section class="main" aria-label="Timeline">
+      <section class="card" id="due-wrap" aria-labelledby="due-h" hidden>
+        <h2 id="due-h">Due reminders</h2>
+        <ul id="due" class="due"></ul>
+      </section>
+      <div id="timeline" class="main" style="gap:18px"></div>
+    </section>
+  </div>
+</div>
+
+<datalist id="project-list"></datalist>
+
+<dialog id="edit-dialog" aria-labelledby="edit-h">
+  <form id="edit-form" novalidate>
+    <h2 id="edit-h">Edit entry</h2>
+    <p class="muted" style="margin-bottom:10px">Changes are logged below, so a corrected time is never confused with the original record.</p>
+    <label for="e-title">Title</label>
+    <input id="e-title" maxlength="200" required>
+    <label for="e-body">Note</label>
+    <textarea id="e-body" rows="3"></textarea>
+    <label for="e-when">Event time</label>
+    <input id="e-when" type="datetime-local" required>
+    <label for="e-tags">Tags, separated by commas</label>
+    <input id="e-tags">
+    <label for="e-project">Project</label>
+    <input id="e-project" list="project-list">
+    <div class="row2">
+      <label for="e-remind">Reminder</label>
+      <label for="e-repeat">Repeat</label>
+    </div>
+    <div class="row2" style="margin-top:-10px">
+      <input id="e-remind" type="datetime-local">
+      <select id="e-repeat">
+        <option value="none">Once</option>
+        <option value="daily">Every day</option>
+        <option value="weekly">Every week</option>
+      </select>
+    </div>
+    <p id="edit-error" class="muted" role="alert" style="color:var(--danger);margin:10px 0 0" hidden></p>
+    <h3 style="margin:16px 0 4px">History</h3>
+    <ul id="e-history" class="hist"></ul>
+    <div class="dlg-actions">
+      <button type="button" id="e-cancel">Cancel</button>
+      <button type="submit" class="primary" style="width:auto">Save changes</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(function () {
+"use strict";
+
+// ---------- state ----------
+var S = {
+  uid: null,          // the viewer's id from the user capability; keys the private subtree
+  db: null,           // db namespace when granted; null means browser-only mode
+  dl: null,           // downloads namespace when granted
+  entries: {},        // id -> entry body, as last delivered or written
+  loaded: false,
+  tz: "UTC",
+  confirmDelete: null,
+  pending: {},        // id -> promise chain, so writes to one document never overlap
+  loadTimer: null
+};
+var LS_ENTRIES = "timestamp-app:entries";
+var LS_TZ = "timestamp-app:tz";
+
+// ---------- small helpers ----------
+function $(id) { return document.getElementById(id); }
+function lsRead(key, fallback) {
+  try { var v = window.localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); }
+  catch (e) { return fallback; }
+}
+function lsWrite(key, value) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { return false; }
+}
+function newId() { return "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function nowIso() { return new Date().toISOString(); }
+
+// ---------- time zones ----------
+function zoneParts(date, tz) {
+  var f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  var out = {};
+  f.formatToParts(date).forEach(function (p) { out[p.type] = p.value; });
+  return out;
+}
+// Milliseconds the zone is ahead of UTC at that instant.
+function zoneOffsetMs(date, tz) {
+  var p = zoneParts(date, tz);
+  var asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return asUtc - (date.getTime() - date.getMilliseconds());
+}
+// "YYYY-MM-DDTHH:MM" wall-clock time in tz -> ISO instant (UTC).
+function wallToIso(local, tz) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local || "");
+  if (!m) return null;
+  var guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  var off = zoneOffsetMs(new Date(guess), tz);
+  var t = guess - off;
+  var off2 = zoneOffsetMs(new Date(t), tz);
+  if (off2 !== off) t = guess - off2;
+  return new Date(t).toISOString();
+}
+// ISO instant -> "YYYY-MM-DDTHH:MM" wall-clock time in tz, for form inputs.
+function isoToWall(iso, tz) {
+  if (!iso) return "";
+  var p = zoneParts(new Date(iso), tz);
+  return p.year + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute;
+}
+function dayKey(iso, tz) {
+  var p = zoneParts(new Date(iso), tz);
+  return p.year + "-" + p.month + "-" + p.day;
+}
+function dayHeading(key) {
+  var parts = key.split("-");
+  var d = new Date(Date.UTC(+parts[0], +parts[1] - 1, +parts[2], 12));
+  return new Intl.DateTimeFormat(undefined, { timeZone: "UTC", weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(d);
+}
+function timeOnly(iso, tz) {
+  return new Intl.DateTimeFormat(undefined, { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+}
+function fullTime(iso, tz) {
+  return new Intl.DateTimeFormat(undefined, { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+}
+function zoneList() {
+  var list = [];
+  try { list = Intl.supportedValuesOf("timeZone"); } catch (e) { list = []; }
+  if (!list.length) list = ["UTC", "Asia/Riyadh", "Europe/London", "Europe/Paris", "America/New_York", "America/Los_Angeles", "Asia/Dubai", "Asia/Kolkata", "Asia/Tokyo", "Australia/Sydney"];
+  if (list.indexOf(S.tz) === -1) list = [S.tz].concat(list);
+  return list;
+}
+
+// ---------- storage ----------
+// Writes go to the viewer's private subtree when the database capability is present; otherwise to this browser.
+function docRef(id) { return S.db.collection("data/users/" + S.uid).doc(id); }
+function persist(entry) {
+  if (S.db && S.uid) return docRef(entry.id).set(entry);
+  var all = lsRead(LS_ENTRIES, {});
+  all[entry.id] = entry;
+  return lsWrite(LS_ENTRIES, all) ? Promise.resolve() : Promise.reject({ code: "quota_exceeded" });
+}
+function removeStored(id) {
+  if (S.db && S.uid) return docRef(id).delete();
+  var all = lsRead(LS_ENTRIES, {});
+  delete all[id];
+  return lsWrite(LS_ENTRIES, all) ? Promise.resolve() : Promise.reject({ code: "quota_exceeded" });
+}
+// Queue writes per entry: one write at a time per document. Returns a promise for this write.
+function queued(id, job) {
+  var prev = S.pending[id] || Promise.resolve();
+  var next = prev.then(job, job);
+  S.pending[id] = next.catch(function () {});
+  return next;
+}
+function explain(err) {
+  var code = err && err.code;
+  if (code === "quota_exceeded") return "Storage is full. Delete some entries to save new ones.";
+  if (code === "invalid_argument") return "This entry could not be saved. Check the fields and try again.";
+  if (code === "revoked" || code === "not_granted") return "This page can no longer save to your account. Reload to try again.";
+  return "Could not save. Try again when you are back online.";
+}
+
+// ---------- capabilities ----------
+function setSync(text, state) {
+  var el = $("sync");
+  el.textContent = text;
+  el.setAttribute("data-state", state || "ok");
+}
+function showNotice(text) {
+  var el = $("notice");
+  el.textContent = text;
+  el.hidden = !text;
+}
+function applyEntries(map) {
+  S.entries = map;
+  S.loaded = true;
+  if (S.loadTimer) { clearTimeout(S.loadTimer); S.loadTimer = null; }
+  showNotice("");
+  render();
+}
+function snapshotToMap(snap) {
+  var map = {};
+  snap.docs.forEach(function (d) { if (d.exists) map[d.id] = d.data(); });
+  return map;
+}
+function startDbMode() {
+  S.loadTimer = setTimeout(function () {
+    if (!S.loaded) showNotice("Your entries are taking a while to load. They may be out of date until the connection answers.");
+  }, 10000);
+  S.db.collection("data/users/" + S.uid).onSnapshot(function (snap) {
+    if (snap.metadata && snap.metadata.fromCache && !S.loaded) { S.entries = snapshotToMap(snap); render(); return; }
+    applyEntries(snapshotToMap(snap));
+  }, function (err) {
+    if (S.loadTimer) { clearTimeout(S.loadTimer); S.loadTimer = null; }
+    showNotice(explain(err));
+    setSync("Not connected", "error");
+  });
+  setSync("Saved to your account", "ok");
+}
+function startLocalMode(reason) {
+  S.db = null;
+  applyEntries(lsRead(LS_ENTRIES, {}));
+  setSync("Saved in this browser only", "warn");
+  if (reason) showNotice(reason);
+}
+async function init() {
+  S.tz = lsRead(LS_TZ, null) || (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  var use = window.claude && typeof window.claude.use === "function" ? window.claude.use.bind(window.claude) : null;
+  var db = null, user = null, dl = null;
+  if (use) {
+    try { db = await use("db"); } catch (e) { db = null; }
+    try { user = await use("user"); } catch (e) { user = null; }
+    try { dl = await use("downloads"); } catch (e) { dl = null; }
+  }
+  S.dl = dl;
+  var uid = null;
+  if (db && user) { try { uid = await user.id(); } catch (e) { uid = null; } }
+  if (db && uid) {
+    S.db = db;
+    S.uid = uid;
+    startDbMode();
+  } else {
+    startLocalMode(db ? "Sign in to keep your entries in your account. Until then they stay in this browser." : "");
+  }
+  window.addEventListener("online", function () { if (S.db) setSync("Saved to your account", "ok"); else setSync("Saved in this browser only", "warn"); });
+  window.addEventListener("offline", function () { setSync("Offline. Changes will sync when you reconnect", "warn"); });
+  setInterval(render, 30000); // refresh the due list as time passes; reads only, never writes
+  boot();
+}
+
+// ---------- rendering ----------
+function h(tag, props, kids) {
+  var el = document.createElement(tag);
+  if (props) Object.keys(props).forEach(function (k) {
+    var v = props[k];
+    if (v === null || v === undefined || v === false) return;
+    if (k === "text") el.textContent = String(v);
+    else el.setAttribute(k, v === true ? "" : String(v));
+  });
+  (kids || []).forEach(function (c) {
+    if (c === null || c === undefined || c === false) return;
+    el.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  });
+  return el;
+}
+function allList() { return Object.keys(S.entries).map(function (k) { return S.entries[k]; }); }
+function parseTags(text) {
+  var seen = {}, out = [];
+  String(text || "").split(",").forEach(function (t) {
+    var v = t.trim().slice(0, 40);
+    if (v && !seen[v] && out.length < 20) { seen[v] = true; out.push(v); }
+  });
+  return out;
+}
+function visible() {
+  var q = $("f-q").value.trim().toLowerCase();
+  var from = $("f-from").value, to = $("f-to").value;
+  var tag = $("f-tag").value, project = $("f-project").value;
+  var pinnedOnly = $("f-pinned").checked, order = $("f-order").value;
+  var list = allList().filter(function (e) {
+    if (q && (e.title + " " + (e.body || "")).toLowerCase().indexOf(q) === -1) return false;
+    var day = dayKey(e.eventAt, S.tz);
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    if (tag && (e.tags || []).indexOf(tag) === -1) return false;
+    if (project && (e.project || "") !== project) return false;
+    if (pinnedOnly && !e.pinned) return false;
+    return true;
+  });
+  list.sort(function (a, b) {
+    var d = a.eventAt < b.eventAt ? -1 : (a.eventAt > b.eventAt ? 1 : 0);
+    return order === "desc" ? -d : d;
+  });
+  return list;
+}
+function fillSelect(sel, emptyLabel, values) {
+  var prev = sel.value;
+  sel.textContent = "";
+  sel.appendChild(h("option", { value: "", text: emptyLabel }));
+  values.forEach(function (v) { sel.appendChild(h("option", { value: v, text: v })); });
+  sel.value = values.indexOf(prev) !== -1 ? prev : "";
+}
+function refreshSelects() {
+  var tags = {}, projects = {};
+  allList().forEach(function (e) {
+    (e.tags || []).forEach(function (t) { tags[t] = true; });
+    if (e.project) projects[e.project] = true;
+  });
+  var tagList = Object.keys(tags).sort(), projList = Object.keys(projects).sort();
+  fillSelect($("f-tag"), "All tags", tagList);
+  fillSelect($("f-project"), "All projects", projList);
+  var dl = $("project-list");
+  dl.textContent = "";
+  projList.forEach(function (p) { dl.appendChild(h("option", { value: p })); });
+}
+function entryCard(e) {
+  var tz = S.tz;
+  var edited = (e.history || []).length > 0;
+  var meta = [];
+  if (e.tags && e.tags.length) meta.push(h("div", { class: "chips" }, e.tags.map(function (t) { return h("span", { class: "chip", text: t }); })));
+  if (e.project) meta.push(h("div", { class: "chips" }, [h("span", { class: "chip", text: "Project: " + e.project })]));
+  if (e.reminderAt) {
+    var rep = e.reminderRepeat === "daily" ? ", repeats daily" : (e.reminderRepeat === "weekly" ? ", repeats weekly" : "");
+    meta.push(h("p", { class: "muted", text: "Reminder " + fullTime(e.reminderAt, tz) + rep }));
+  }
+  meta.push(h("p", { class: "muted", text: "Recorded " + fullTime(e.createdAt, tz) + (edited ? " · last edited " + fullTime(e.updatedAt, tz) : "") }));
+  var acts = [
+    h("button", { type: "button", class: "small", "data-act": "pin", "aria-pressed": e.pinned ? "true" : "false",
+      "aria-label": (e.pinned ? "Unpin " : "Pin ") + e.title, text: e.pinned ? "Unpin" : "Pin" }),
+    h("button", { type: "button", class: "small", "data-act": "edit", "aria-label": "Edit " + e.title, text: "Edit" })
+  ];
+  if (S.confirmDelete === e.id) {
+    acts.push(h("button", { type: "button", class: "small danger", "data-act": "confirm-del", text: "Delete permanently" }));
+    acts.push(h("button", { type: "button", class: "small", "data-act": "keep", text: "Keep it" }));
+  } else {
+    acts.push(h("button", { type: "button", class: "small danger", "data-act": "del", "aria-label": "Delete " + e.title, text: "Delete" }));
+  }
+  return h("article", { class: "entry", "data-id": e.id }, [
+    h("time", { datetime: e.eventAt, title: fullTime(e.eventAt, tz), text: timeOnly(e.eventAt, tz) }),
+    h("div", { class: "entry-main" }, [
+      h("div", { class: "entry-title" }, [
+        h("h3", { text: e.title }),
+        e.pinned ? h("span", { class: "badge pin", text: "Pinned" }) : null,
+        edited ? h("span", { class: "badge", text: "Edited" }) : null
+      ]),
+      e.body ? h("p", { class: "body", text: e.body }) : null
+    ].concat(meta, [h("div", { class: "actions" }, acts)]))
+  ]);
+}
+function renderTimeline(list) {
+  var host = $("timeline");
+  host.textContent = "";
+  var total = allList().length;
+  if (!S.loaded && !total) { host.appendChild(h("div", { class: "empty", text: "Loading your entries…" })); return; }
+  if (!total) { host.appendChild(h("div", { class: "empty" }, [h("p", { text: "No entries yet. Add the first one from the New entry form." })])); return; }
+  if (!list.length) { host.appendChild(h("div", { class: "empty", text: "No entries match these filters." })); return; }
+  var groups = {}, order = [];
+  list.forEach(function (e) {
+    var k = dayKey(e.eventAt, S.tz);
+    if (!groups[k]) { groups[k] = []; order.push(k); }
+    groups[k].push(e);
+  });
+  order.forEach(function (k) {
+    var day = h("section", { class: "day" }, [h("h2", { text: dayHeading(k) })]);
+    groups[k].forEach(function (e) { day.appendChild(entryCard(e)); });
+    host.appendChild(day);
+  });
+}
+function renderDue() {
+  var now = Date.now();
+  var due = allList().filter(function (e) { return e.reminderAt && new Date(e.reminderAt).getTime() <= now; });
+  due.sort(function (a, b) { return a.reminderAt < b.reminderAt ? -1 : 1; });
+  $("due-wrap").hidden = !due.length;
+  var ul = $("due");
+  ul.textContent = "";
+  due.forEach(function (e) {
+    ul.appendChild(h("li", { "data-id": e.id }, [
+      h("span", null, [h("strong", { text: e.title }), " ", h("span", { class: "muted", text: "due " + fullTime(e.reminderAt, S.tz) })]),
+      h("button", { type: "button", class: "small", "data-act": "done", text: "Mark done" })
+    ]));
+  });
+}
+function render() {
+  refreshSelects();
+  renderDue();
+  renderTimeline(visible());
+}
+
+// ---------- changes ----------
+function saveEntry(entry) {
+  S.entries[entry.id] = entry;
+  render();
+  setSync("Saving…", "ok");
+  return queued(entry.id, function () { return persist(entry); }).then(function () {
+    setSync(S.db ? "Saved to your account" : "Saved in this browser only", S.db ? "ok" : "warn");
+  }, function (err) {
+    setSync("Not saved", "error");
+    showNotice(explain(err));
+  });
+}
+function removeEntry(entry) {
+  delete S.entries[entry.id];
+  S.confirmDelete = null;
+  render();
+  setSync("Deleting…", "ok");
+  queued(entry.id, function () { return removeStored(entry.id); }).then(function () {
+    setSync(S.db ? "Saved to your account" : "Saved in this browser only", S.db ? "ok" : "warn");
+  }, function (err) { setSync("Not saved", "error"); showNotice(explain(err)); });
+}
+function togglePin(entry) {
+  saveEntry(Object.assign({}, entry, { pinned: !entry.pinned }));
+}
+function markDone(entry) {
+  var now = Date.now();
+  var next = Object.assign({}, entry);
+  if (entry.reminderRepeat === "daily" || entry.reminderRepeat === "weekly") {
+    var step = entry.reminderRepeat === "daily" ? 86400000 : 7 * 86400000;
+    var t = new Date(entry.reminderAt).getTime();
+    do { t += step; } while (t <= now);
+    next.reminderAt = new Date(t).toISOString();
+  } else {
+    next.reminderAt = null;
+    next.reminderRepeat = "none";
+  }
+  saveEntry(next);
+}
+function resetAddForm() {
+  $("a-title").value = "";
+  $("a-body").value = "";
+  $("a-when").value = isoToWall(nowIso(), S.tz);
+  $("a-tags").value = "";
+  $("a-project").value = "";
+  $("a-remind").value = "";
+  $("a-repeat").value = "none";
+}
+function showAddError(msg, field) {
+  var err = $("add-error");
+  err.textContent = msg;
+  err.hidden = false;
+  field.focus();
+}
+
+// ---------- edit dialog ----------
+var FIELD_LABELS = { title: "Title", body: "Note", eventAt: "Event time", tags: "Tags", project: "Project", reminderAt: "Reminder", reminderRepeat: "Repeat" };
+var TIME_FIELDS = { eventAt: true, reminderAt: true };
+var editingId = null;
+function openEdit(entry) {
+  editingId = entry.id;
+  $("e-title").value = entry.title;
+  $("e-body").value = entry.body || "";
+  $("e-when").value = isoToWall(entry.eventAt, S.tz);
+  $("e-tags").value = (entry.tags || []).join(", ");
+  $("e-project").value = entry.project || "";
+  $("e-remind").value = isoToWall(entry.reminderAt, S.tz);
+  $("e-repeat").value = entry.reminderRepeat || "none";
+  $("edit-error").hidden = true;
+  var list = $("e-history");
+  list.textContent = "";
+  var hist = (entry.history || []).slice().reverse();
+  if (!hist.length) list.appendChild(h("li", { class: "muted", text: "No changes yet. Original event time: " + fullTime(entry.originalEventAt || entry.eventAt, S.tz) }));
+  hist.forEach(function (c) {
+    var show = function (v) { return TIME_FIELDS[c.field] && v ? fullTime(v, S.tz) : (v || "(empty)"); };
+    list.appendChild(h("li", { text: fullTime(c.at, S.tz) + ": " + (FIELD_LABELS[c.field] || c.field) + " changed from " + show(c.from) + " to " + show(c.to) }));
+  });
+  $("edit-dialog").showModal();
+  $("e-title").focus();
+}
+function plain(v) {
+  if (Array.isArray(v)) return v.join(", ");
+  return v === null || v === undefined ? "" : String(v);
+}
+function onEditSubmit(ev) {
+  ev.preventDefault();
+  var old = S.entries[editingId];
+  if (!old) { $("edit-dialog").close(); return; }
+  var title = $("e-title").value.trim();
+  if (!title) { $("edit-error").textContent = "Enter a title for this entry."; $("edit-error").hidden = false; $("e-title").focus(); return; }
+  var when = wallToIso($("e-when").value, S.tz);
+  if (!when) { $("edit-error").textContent = "Choose the time this event happened."; $("edit-error").hidden = false; $("e-when").focus(); return; }
+  var remindLocal = $("e-remind").value;
+  var remind = remindLocal ? wallToIso(remindLocal, S.tz) : null;
+  var next = Object.assign({}, old, {
+    title: title,
+    body: $("e-body").value.trim(),
+    eventAt: when,
+    tags: parseTags($("e-tags").value),
+    project: $("e-project").value.trim(),
+    reminderAt: remind,
+    reminderRepeat: remind ? $("e-repeat").value : "none"
+  });
+  var stamp = nowIso();
+  var changes = [];
+  ["title", "body", "eventAt", "tags", "project", "reminderAt", "reminderRepeat"].forEach(function (f) {
+    var a = plain(old[f]), b = plain(next[f]);
+    if (a !== b) changes.push({ at: stamp, field: f, from: a, to: b });
+  });
+  next.history = (old.history || []).concat(changes).slice(-100);
+  if (changes.length) next.updatedAt = stamp;
+  $("edit-dialog").close();
+  editingId = null;
+  saveEntry(next);
+}
+
+// ---------- export ----------
+function csvCell(v) {
+  var s = v === null || v === undefined ? "" : String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function buildCsv(list) {
+  var head = ["id", "title", "note", "event_time_utc", "event_time_local", "time_zone", "tags", "project", "pinned", "reminder_utc", "repeat", "recorded_utc", "updated_utc", "edit_count"];
+  var rows = list.map(function (e) {
+    return [e.id, e.title, e.body, e.eventAt, isoToWall(e.eventAt, S.tz), S.tz, (e.tags || []).join("; "), e.project, e.pinned ? "yes" : "no",
+      e.reminderAt, e.reminderRepeat, e.createdAt, e.updatedAt, (e.history || []).length].map(csvCell).join(",");
+  });
+  return [head.join(",")].concat(rows).join("\r\n");
+}
+function exportEntries(kind) {
+  var list = visible();
+  var stamp = new Date().toISOString().slice(0, 10);
+  var note = $("ex-note");
+  var filename = "timestamp-entries-" + stamp + (kind === "csv" ? ".csv" : ".json");
+  var data = kind === "csv" ? buildCsv(list) : JSON.stringify(list, null, 2);
+  if (!S.dl) { note.textContent = "Downloads are not available in this view."; note.hidden = false; return; }
+  S.dl.save({ filename: filename, data: data }).then(function () {
+    note.textContent = "Saved " + list.length + " entries.";
+    note.hidden = false;
+  }, function (err) {
+    note.textContent = err && err.code === "declined" ? "Download cancelled." : "This file could not be downloaded here.";
+    note.hidden = false;
+  });
+}
+
+// ---------- events and start ----------
+function boot() {
+  var tzSel = $("tz");
+  tzSel.textContent = "";
+  zoneList().forEach(function (z) { tzSel.appendChild(h("option", { value: z, text: z })); });
+  tzSel.value = S.tz;
+  tzSel.addEventListener("change", function () {
+    S.tz = tzSel.value;
+    lsWrite(LS_TZ, S.tz);
+    resetAddForm();
+    render();
+  });
+  resetAddForm();
+  $("add-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    $("add-error").hidden = true;
+    var title = $("a-title").value.trim();
+    if (!title) return showAddError("Enter a title for this entry.", $("a-title"));
+    var when = wallToIso($("a-when").value, S.tz);
+    if (!when) return showAddError("Choose the time this event happened.", $("a-when"));
+    var remindLocal = $("a-remind").value;
+    var remind = remindLocal ? wallToIso(remindLocal, S.tz) : null;
+    var stamp = nowIso();
+    var entry = {
+      id: newId(), title: title, body: $("a-body").value.trim(),
+      eventAt: when, originalEventAt: when, createdAt: stamp, updatedAt: stamp,
+      tags: parseTags($("a-tags").value), project: $("a-project").value.trim(), pinned: false,
+      reminderAt: remind, reminderRepeat: remind ? $("a-repeat").value : "none", history: []
+    };
+    resetAddForm();
+    saveEntry(entry);
+  });
+  ["f-q", "f-from", "f-to", "f-tag", "f-project", "f-order", "f-pinned"].forEach(function (id) {
+    $(id).addEventListener("input", render);
+    $(id).addEventListener("change", render);
+  });
+  $("f-clear").addEventListener("click", function () {
+    ["f-q", "f-from", "f-to"].forEach(function (id) { $(id).value = ""; });
+    $("f-tag").value = ""; $("f-project").value = ""; $("f-order").value = "asc"; $("f-pinned").checked = false;
+    render();
+  });
+  $("ex-csv").addEventListener("click", function () { exportEntries("csv"); });
+  $("ex-json").addEventListener("click", function () { exportEntries("json"); });
+  var onAction = function (ev) {
+    var btn = ev.target.closest("button[data-act]");
+    if (!btn) return;
+    var row = btn.closest("[data-id]");
+    var entry = row && S.entries[row.getAttribute("data-id")];
+    if (!entry) return;
+    var act = btn.getAttribute("data-act");
+    if (act === "pin") togglePin(entry);
+    else if (act === "edit") openEdit(entry);
+    else if (act === "del") { S.confirmDelete = entry.id; render(); }
+    else if (act === "keep") { S.confirmDelete = null; render(); }
+    else if (act === "confirm-del") removeEntry(entry);
+    else if (act === "done") markDone(entry);
+  };
+  $("timeline").addEventListener("click", onAction);
+  $("due").addEventListener("click", onAction);
+  $("edit-form").addEventListener("submit", onEditSubmit);
+  $("e-cancel").addEventListener("click", function () { editingId = null; $("edit-dialog").close(); });
+  render();
+}
+
+init();
+})();
+</script>
